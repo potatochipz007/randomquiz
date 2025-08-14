@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Trivia Quiz — Open Trivia DB</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: sans-serif; max-width: 800px; margin: 20px auto; padding: 0 10px; background: #f9f9f9; color: #333; }
+    h1 { text-align: center; }
+    .question { margin: 20px 0; padding: 15px; background: white; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+    .options { list-style: none; padding: 0; }
+    .options li { margin: 8px 0; }
+    button { padding: 10px 15px; font-size: 16px; border: none; border-radius: 6px; background: #4caf50; color: white; cursor: pointer; }
+    button:hover { background: #45a049; }
+    #score { font-size: 20px; text-align: center; margin: 20px 0; }
+  </style>
+</head>
+<body>
+  <h1>Trivia Quiz</h1>
+  <div id="quiz"></div>
+  <div id="score"></div>
+  <div style="text-align:center;">
+    <button id="startBtn">Start Quiz</button>
+  </div>
+
+  <script>
+    const apiUrl = 'https://opentdb.com/api.php?amount=5&category=18&type=multiple';
+    const startBtn = document.getElementById('startBtn');
+    const quizEl = document.getElementById('quiz');
+    const scoreEl = document.getElementById('score');
+
+    function decodeHtml(html) {
+      const txt = document.createElement('textarea');
+      txt.innerHTML = html;
+      return txt.value;
+    }
+
+    function shuffle(arr) {
+      return arr.sort(() => Math.random() - 0.5);
+    }
+
+    async function loadQuiz() {
+      quizEl.innerHTML = '';
+      scoreEl.textContent = '';
+      startBtn.disabled = true;
+      startBtn.textContent = 'Loading...';
+
+      try {
+        const res = await fetch(apiUrl);
+        if (!res.ok) throw new Error('HTTP error ' + res.status);
+        const data = await res.json();
+        renderQuiz(data.results);
+      } catch (err) {
+        quizEl.innerHTML = '<p style="color:red;">Failed to load questions: ' + err.message + '</p>';
+        startBtn.disabled = false;
+        startBtn.textContent = 'Start Quiz';
+      }
+    }
+
+    function renderQuiz(questions) {
+      questions.forEach((q, idx) => {
+        const container = document.createElement('div');
+        container.className = 'question';
+        const questionText = decodeHtml(q.question);
+        const answers = shuffle([...q.incorrect_answers, q.correct_answer]);
+        container.innerHTML = `<h3>Q${idx+1}: ${questionText}</h3>`;
+        const ul = document.createElement('ul');
+        ul.className = 'options';
+        answers.forEach(answer => {
+          const li = document.createElement('li');
+          const ansText = decodeHtml(answer);
+          li.innerHTML = `<label><input type="radio" name="q${idx}" value="${encodeURIComponent(answer)}"> ${ansText}</label>`;
+          ul.appendChild(li);
+        });
+        container.appendChild(ul);
+        quizEl.appendChild(container);
+      });
+
+      const submitBtn = document.createElement('button');
+      submitBtn.textContent = 'Submit';
+      submitBtn.onclick = () => evaluateQuiz(questions);
+      quizEl.appendChild(submitBtn);
+      startBtn.disabled = true;
+      startBtn.textContent = 'Quiz In Progress';
+    }
+
+    function evaluateQuiz(questions) {
+      let score = 0;
+      questions.forEach((q, idx) => {
+        const selected = document.querySelector(`input[name="q${idx}"]:checked`);
+        if (selected) {
+          const answer = decodeURIComponent(selected.value);
+          if (answer === q.correct_answer) score++;
+        }
+      });
+      scoreEl.textContent = `You got ${score} out of ${questions.length}!`;
+      startBtn.disabled = false;
+      startBtn.textContent = 'Play Again';
+    }
+
+    startBtn.addEventListener('click', loadQuiz);
+  </script>
+</body>
+</html>
